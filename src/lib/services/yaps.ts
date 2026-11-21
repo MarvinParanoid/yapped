@@ -4,6 +4,7 @@ import { yapCode } from "@/lib/format";
 import {
   EMPTY_COUNTS,
   computeAura,
+  trendingScore,
   type ReactionCounts,
   type ReactionKey,
 } from "@/lib/ranking/aura";
@@ -293,10 +294,10 @@ export async function listYaps(options: ListYapsOptions): Promise<YapView[]> {
     const ranked = candidates
       .map((row) => ({
         id: row.id,
-        score:
-          row.aura /
-          Math.pow((now - row.createdAt.getTime()) / 3_600_000 + 2, 1.5),
+        score: trendingScore(row.aura, (now - row.createdAt.getTime()) / 3_600_000),
       }))
+      // Equal scores keep the order they arrived in, which is `createdAt desc`
+      // — so the newest of two records nobody has reacted to is the one on top.
       .sort((a, b) => b.score - a.score)
       .slice(skip, skip + take)
       .map((row) => row.id);

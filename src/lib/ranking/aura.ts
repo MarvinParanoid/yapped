@@ -55,11 +55,27 @@ export function auraDelta(key: ReactionKey, added: boolean): number {
 }
 
 /**
- * Trending = aura decayed by age. Mirrors the SQL expression used for feed
- * sorting, so the two can be checked against each other.
+ * Trending = aura decayed by age. This is the only copy of the expression;
+ * `listYaps` calls it rather than keeping a second one, because a feed ranked
+ * by a formula the tests never see is a formula nobody is checking.
  */
 export const TRENDING_GRAVITY = 1.5;
 export const TRENDING_OFFSET_HOURS = 2;
+
+/**
+ * What a record is worth before anyone has reacted to it — one BASED, on
+ * account.
+ *
+ * Without it the ranking is multiplicative in aura, so a just-filed record
+ * scores exactly zero however fresh it is, and lands below every record that
+ * ever collected a single reaction. Trending is the default view, so the
+ * archive was burying new material at the bottom of the one page people open,
+ * where it could not be reacted to, which kept it at zero, which kept it
+ * buried. The credit decays like everything else: it puts a new record at the
+ * top for a few hours, not for good, and a record nobody ever reacted to sinks
+ * anyway once the denominator grows.
+ */
+export const NEW_RECORD_CREDIT = 10;
 
 /**
  * Trending has no window at all: the decay below already sinks an old record to
@@ -70,7 +86,10 @@ export const TRENDING_OFFSET_HOURS = 2;
  */
 
 export function trendingScore(aura: number, ageHours: number): number {
-  return aura / Math.pow(Math.max(ageHours, 0) + TRENDING_OFFSET_HOURS, TRENDING_GRAVITY);
+  return (
+    (aura + NEW_RECORD_CREDIT) /
+    Math.pow(Math.max(ageHours, 0) + TRENDING_OFFSET_HOURS, TRENDING_GRAVITY)
+  );
 }
 
 /**

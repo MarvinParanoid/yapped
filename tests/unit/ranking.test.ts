@@ -42,6 +42,37 @@ describe("aura", () => {
     // A much louder old record can still outrank a quiet fresh one.
     assert.ok(trendingScore(5000, 48) > trendingScore(50, 1));
   });
+
+  test("a just-filed record outranks the whole archive for a while", () => {
+    // The bug this guards: the score used to be aura × decay, so a record
+    // nobody had reacted to yet scored zero however fresh it was and sank
+    // below everything — in the view the archive opens on.
+    assert.ok(trendingScore(0, 0) > 0, "a filed record must score above nothing");
+    assert.ok(
+      trendingScore(0, 0) > trendingScore(87, 1342),
+      "a record filed just now must outrank the archive's loudest September line",
+    );
+  });
+
+  test("the credit decays too, so silence still sinks", () => {
+    // It buys attention, not tenure: a record nobody ever reacted to must end
+    // up below one people did react to.
+    assert.ok(
+      trendingScore(0, 405) < trendingScore(47, 21),
+      "an unreacted record must fall behind a liked one",
+    );
+    assert.ok(
+      trendingScore(0, 405) < trendingScore(0, 18),
+      "between two unreacted records the newer one ranks higher",
+    );
+  });
+
+  test("reacting to a record still beats being new", () => {
+    // Five hours is roughly how long a brand-new record holds the top spot
+    // against a strong one filed yesterday — long enough to be seen, short
+    // enough that the archive is not reordered by filing alone.
+    assert.ok(trendingScore(47, 21) > trendingScore(0, 6));
+  });
 });
 
 describe("elo", () => {

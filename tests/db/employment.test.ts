@@ -167,7 +167,17 @@ describe("what a personnel change does not touch", () => {
 
   test("a title already won: the week happened whatever came after", async () => {
     const now = new Date("2026-11-10T12:00:00Z");
-    await makeYap({ authorId: person.id, saidAt: new Date("2026-11-03T09:00:00Z") });
+    // Filed inside the week it belongs to. `createdAt` has to be pinned as
+    // well as `saidAt`: the ruling cuts its candidates at the week's deadline,
+    // so a record left to default to the moment the suite runs drops out of
+    // the week the moment that moment is later than the deadline — which made
+    // this test pass until real time walked past 9 November and then fail for
+    // reasons having nothing to do with anything it is testing.
+    await makeYap({
+      authorId: person.id,
+      saidAt: new Date("2026-11-03T09:00:00Z"),
+      createdAt: new Date("2026-11-03T09:00:00Z"),
+    });
     const before = await getYapperOfTheWeek(TEAM, "UTC", now);
     assert.equal(before?.winner?.id, person.id);
 

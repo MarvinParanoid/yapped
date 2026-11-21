@@ -293,6 +293,45 @@ describe("the default view keeps everything", () => {
     const ids = (await listYaps({ teamId: TEAM, sort: "trending" })).map((yap) => yap.id);
     assert.deepEqual(ids, [dugUp.id], "filed today, so it belongs on the front page today");
   });
+
+  test("a record filed a minute ago is on top, not at the bottom", async () => {
+    await resetDatabase();
+    const author = await makeUser("Founder");
+    const newcomer = await makeUser("Newcomer");
+
+    // An archive with a history: everything here has been reacted to.
+    const hours = async (text: string, ageHours: number, aura: number) => {
+      const yap = await makeYap({
+        authorId: author.id,
+        text,
+        aura,
+        saidAt: new Date(Date.now() - ageHours * 3_600_000),
+      });
+      await prisma.yap.update({
+        where: { id: yap.id },
+        data: { createdAt: new Date(Date.now() - ageHours * 3_600_000) },
+      });
+      return yap;
+    };
+    const september = await hours("Сентябрьская классика.", 1342, 87);
+    const yesterday = await hours("Вчерашняя.", 21, 47);
+    const forgotten = await hours("На неё никто не отреагировал.", 405, 0);
+
+    // And now somebody files one. It cannot have reactions yet: it has existed
+    // for a minute. The score used to be aura × decay, so this scored zero and
+    // landed below every record above — in the view the archive opens on,
+    // where nobody would see it, so nobody would react to it, so it would
+    // stay at zero. The bug held its own door shut.
+    const justFiled = await makeYap({ authorId: newcomer.id, text: "Только что внесено." });
+
+    const ids = (await listYaps({ teamId: TEAM, sort: "trending" })).map((yap) => yap.id);
+    assert.equal(ids[0], justFiled.id, "a record filed just now opens the default view");
+    assert.deepEqual(
+      ids,
+      [justFiled.id, yesterday.id, september.id, forgotten.id],
+      "the credit buys attention, not tenure: silence still sinks",
+    );
+  });
 });
 
 describe("correcting a misquote", () => {
